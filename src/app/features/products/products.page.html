@@ -1,0 +1,132 @@
+<div class="toolbar">
+  <app-search placeholder="Buscar por nombre o código" (query)="search.set($event); page.set(1)" />
+  <div class="actions">
+    <button type="button" class="btn btn-secondary" (click)="template()"><app-icon name="download" /> Plantilla</button>
+    <button type="button" class="btn btn-secondary" (click)="importOpen.set(true)"><app-icon name="upload" /> Importar</button>
+    <button type="button" class="btn btn-secondary" (click)="exportFile()"><app-icon name="sheet" /> Exportar</button>
+    <button type="button" class="btn btn-primary" (click)="openCreate()"><app-icon name="plus" /> Nuevo producto</button>
+  </div>
+</div>
+<div class="filters">
+  <label class="field"><span class="field-label">Categoría</span>
+    <select [value]="category()" (change)="category.set(read($event)); page.set(1)">
+      <option value="all">Todas</option>
+      @for (item of categories(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+    </select>
+  </label>
+  <label class="field"><span class="field-label">Estado</span>
+    <select [value]="status()" (change)="status.set(read($event)); page.set(1)">
+      <option value="all">Todos</option>
+      <option value="active">Activos</option>
+      <option value="inactive">Inactivos</option>
+    </select>
+  </label>
+</div>
+@if (rows().length === 0) {
+  <app-empty title="No hay productos" message="Crea el primero o cambia los filtros." />
+} @else {
+  <div class="wide-only panel table-scroll" style="margin-top:1rem">
+    <table class="data">
+      <thead>
+        <tr>
+          <th><button type="button" (click)="sort('sku')">Código</button></th>
+          <th><button type="button" (click)="sort('name')">Producto</button></th>
+          <th>Categoría</th><th>Costo</th><th><button type="button" (click)="sort('price')">Precio</button></th>
+          <th>Ganancia</th><th>Margen</th><th><button type="button" (click)="sort('stock')">Stock</button></th><th>Estado</th><th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of visible(); track row.id) {
+          <tr>
+            <td>{{ row.sku }}</td>
+            <td>{{ row.name }}</td>
+            <td>{{ row.categoryName }}</td>
+            <td>{{ row.costCents | money }}</td>
+            <td>{{ row.salePriceCents | money }}</td>
+            <td>{{ row.profit | money }}</td>
+            <td>{{ row.margin | percent }}</td>
+            <td><span class="badge" [class.badge-ok]="stockTone(row.quantity, row.minStock) === 'ok'" [class.badge-warning]="stockTone(row.quantity, row.minStock) === 'low'" [class.badge-danger]="stockTone(row.quantity, row.minStock) === 'out'">{{ row.quantity }}</span></td>
+            <td>{{ row.status === 'active' ? 'Activo' : 'Inactivo' }}</td>
+            <td class="actions">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="openEdit(row.id)">Editar</button>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="toggle(row.id, row.status === 'active')">{{ row.status === 'active' ? 'Desactivar' : 'Activar' }}</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="phone-only cards" style="margin-top:1rem">
+    @for (row of visible(); track row.id) {
+      <article class="record card">
+        <header><strong>{{ row.name }}</strong><span>{{ row.salePriceCents | money }}</span></header>
+        <p class="muted">{{ row.sku }} · {{ row.categoryName }} · Stock {{ row.quantity }}</p>
+        <div class="actions">
+          <button type="button" class="btn btn-secondary btn-sm" (click)="openEdit(row.id)">Editar</button>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="toggle(row.id, row.status === 'active')">{{ row.status === 'active' ? 'Desactivar' : 'Activar' }}</button>
+        </div>
+      </article>
+    }
+  </div>
+  <app-pagination [page]="page()" (pageChange)="page.set($event)" [total]="rows().length" />
+}
+
+<app-modal [(open)]="formOpen" [title]="mode() === 'create' ? 'Nuevo producto' : 'Editar producto'">
+  <form class="form-grid two" [formGroup]="form" (ngSubmit)="save()">
+    <label class="field"><span class="field-label">Código</span><input formControlName="sku" placeholder="Se genera si lo dejas vacío" /></label>
+    <label class="field"><span class="field-label">Nombre</span><input formControlName="name" />@if (errorOf('name'); as message) { <span class="field-error">{{ message }}</span> }</label>
+    <label class="field" style="grid-column:1 / -1"><span class="field-label">Descripción</span><textarea formControlName="description"></textarea></label>
+    <label class="field"><span class="field-label">Categoría</span>
+      <select formControlName="categoryId">
+        <option value="">Selecciona</option>
+        @for (item of categories(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+      </select>
+    </label>
+    <label class="field"><span class="field-label">Estado</span>
+      <select formControlName="status"><option value="active">Activo</option><option value="inactive">Inactivo</option></select>
+    </label>
+    <label class="field"><span class="field-label">Precio de costo</span><input formControlName="cost" inputmode="decimal" />@if (errorOf('cost'); as message) { <span class="field-error">{{ message }}</span> }</label>
+    <label class="field"><span class="field-label">Precio de venta</span><input formControlName="price" inputmode="decimal" />@if (errorOf('price'); as message) { <span class="field-error">{{ message }}</span> }</label>
+    <label class="field"><span class="field-label">Stock mínimo</span><input type="number" min="0" formControlName="minStock" /></label>
+    <p class="help" style="grid-column:1 / -1">El stock no se edita aquí. Las entradas y ajustes se registran en Inventario. Un cambio de precio no modifica ventas ya registradas.</p>
+  </form>
+  <div modalFooter>
+    <button type="button" class="btn btn-secondary" (click)="formOpen.set(false)">Cancelar</button>
+    <button type="button" class="btn btn-primary" (click)="save()" [disabled]="saving()">Guardar</button>
+  </div>
+</app-modal>
+
+<app-modal [(open)]="importOpen" title="Importar productos" size="lg">
+  <p class="help">Descarga la plantilla, completa los productos y revisa la vista previa. Los códigos existentes no se reemplazan si no marcas la autorización.</p>
+  <label class="field"><span class="field-label">Archivo Excel</span><input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" (change)="onFile($event)" /></label>
+  <label class="split"><span><input type="checkbox" [checked]="updateExisting()" (change)="onUpdateExisting($event)" /> Actualizar productos existentes</span></label>
+  @if (preview(); as data) {
+    @if (data.missingColumns.length) {
+      <div class="alert alert-danger">Faltan columnas: {{ data.missingColumns.join(', ') }}</div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data">
+          <thead><tr><th>Fila</th><th>Código</th><th>Nombre</th><th>Resultado</th></tr></thead>
+          <tbody>
+            @for (row of data.rows; track row.rowNumber) {
+              <tr>
+                <td>{{ row.rowNumber }}</td>
+                <td>{{ row.sku || 'Nuevo' }}</td>
+                <td>{{ row.name }}</td>
+                <td>
+                  @if (row.errors.length) { <span class="badge badge-danger">{{ row.errors[0] }}</span> }
+                  @else if (row.duplicateExisting) { <span class="badge badge-warning">Duplicado</span> }
+                  @else { <span class="badge badge-ok">Listo</span> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+  <div modalFooter>
+    <button type="button" class="btn btn-secondary" (click)="importOpen.set(false)">Cerrar</button>
+    <button type="button" class="btn btn-primary" (click)="confirmImport()" [disabled]="importing() || !preview() || preview()!.missingColumns.length > 0">Confirmar importación</button>
+  </div>
+</app-modal>

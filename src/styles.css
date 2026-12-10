@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--hx-font);
+  --color-cacao: var(--hx-primary);
+  --color-cream: var(--hx-bg);
+  --color-ink: var(--hx-text);
+  --color-line: var(--hx-border);
+}

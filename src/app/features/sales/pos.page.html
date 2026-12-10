@@ -1,0 +1,80 @@
+@if (!openCash()) {
+  <div class="alert alert-warning" role="status">
+    <app-icon name="alert" />
+    <span>No hay una caja abierta. Las ventas en efectivo están detenidas hasta que un administrador abra la caja. Las transferencias siguen disponibles.</span>
+  </div>
+}
+<div class="filters" style="margin:0.8rem 0">
+  <label class="search grow">
+    <app-icon name="search" />
+    <input [value]="query()" (input)="onQuery($event)" placeholder="Buscar chocolate" aria-label="Buscar producto" />
+  </label>
+</div>
+<div class="chips" role="tablist" aria-label="Categorías">
+  <button type="button" class="chip" [class.active]="category() === 'all'" (click)="category.set('all')">Todas</button>
+  @for (item of categories(); track item.id) {
+    <button type="button" class="chip" [class.active]="category() === item.id" (click)="category.set(item.id)">{{ item.name }}</button>
+  }
+</div>
+<div class="pos">
+  <section class="product-grid" aria-label="Productos disponibles">
+    @for (product of products(); track product.id) {
+      <article class="card product-card">
+        <p class="muted">{{ product.categoryName }}</p>
+        <h2 style="font-size:1.05rem">{{ product.name }}</h2>
+        <strong>{{ product.salePriceCents | money }}</strong>
+        <p><span class="badge" [class.badge-ok]="tones(product.stock, product.minStock) === 'ok'" [class.badge-warning]="tones(product.stock, product.minStock) === 'low'" [class.badge-danger]="tones(product.stock, product.minStock) === 'out'">{{ labels(product.stock, product.minStock) }}: {{ product.stock }}</span></p>
+        <div class="qty">
+          <button type="button" (click)="change(product.id, product.stock, -1)" [disabled]="qty(product.id) === 0" [attr.aria-label]="'Quitar ' + product.name">-</button>
+          <strong>{{ qty(product.id) }}</strong>
+          <button type="button" (click)="change(product.id, product.stock, 1)" [disabled]="product.stock === 0 || qty(product.id) >= product.stock" [attr.aria-label]="'Agregar ' + product.name">+</button>
+        </div>
+      </article>
+    } @empty {
+      <app-empty title="Sin productos" message="No hay chocolates activos con ese criterio." />
+    }
+  </section>
+  <aside class="card cart" [class.open]="cartOpen()" aria-label="Resumen de la venta">
+    <header class="split"><h2>Pedido</h2><button type="button" class="btn btn-ghost btn-sm mobile-only" (click)="cartOpen.set(false)" aria-label="Cerrar pedido"><app-icon name="x" /></button></header>
+    @for (line of cart(); track line.productId) {
+      <div class="split">
+        <span>{{ line.name }}<br /><span class="muted">{{ line.price | money }}</span></span>
+        <span class="qty">
+          <button type="button" (click)="change(line.productId, line.stock, -1)" [attr.aria-label]="'Disminuir ' + line.name">-</button>
+          {{ line.quantity }}
+          <button type="button" (click)="change(line.productId, line.stock, 1)" [disabled]="line.quantity >= line.stock" [attr.aria-label]="'Aumentar ' + line.name">+</button>
+        </span>
+      </div>
+    } @empty { <p class="muted">Todavía no agregas productos.</p> }
+    <p class="split"><span>Productos</span><strong>{{ units() }}</strong></p>
+    <p class="split"><span>Total a pagar</span><strong>{{ total() | money }}</strong></p>
+    <div class="pay-options" role="radiogroup" aria-label="Método de pago">
+      @for (method of methods; track method.id) {
+        <label>
+          <input type="radio" name="payment" [value]="method.id" [checked]="payment() === method.id" (change)="payment.set(method.id)" [disabled]="method.id === 'cash' && !openCash()" />
+          {{ method.label }}
+        </label>
+      }
+    </div>
+    <button type="button" class="btn btn-primary btn-block" (click)="confirm()" [disabled]="saving()">
+      @if (saving()) { <app-icon name="loader" [spin]="true" /> }
+      Confirmar venta
+    </button>
+  </aside>
+</div>
+<div class="pos-dock">
+  <div><strong>{{ total() | money }}</strong><br /><span class="muted">{{ units() }} productos</span></div>
+  <button type="button" class="btn btn-primary" (click)="cartOpen.set(true)">Ver pedido</button>
+</div>
+@if (success(); as sale) {
+  <div class="overlay">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="sale-ok">
+      <header><h2 id="sale-ok">Venta registrada</h2></header>
+      <div class="body">
+        <p>La venta <strong>{{ sale.number }}</strong> quedó guardada por <strong>{{ sale.total | money }}</strong>.</p>
+        <p class="help">El inventario, la caja y los resultados de esta demostración ya se actualizaron.</p>
+      </div>
+      <footer><button type="button" class="btn btn-primary" (click)="another()">Registrar otra venta</button></footer>
+    </div>
+  </div>
+}

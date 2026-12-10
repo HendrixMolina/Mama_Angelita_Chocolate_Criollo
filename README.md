@@ -1,59 +1,106 @@
-# HendrixPos
+# Hendrix POS
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.1.
+Aplicación web para administrar las ventas, el inventario, la caja y los resultados de un negocio de chocolates. Esta fase entrega el frontend completo en modo demostración: los datos viven en el navegador y todavía no hay conexión con Supabase.
 
-## Development server
+## Tecnologías
 
-To start a local development server, run:
+- Angular 22 y TypeScript, con componentes standalone y signals.
+- Angular Router, formularios reactivos y RxJS.
+- Tailwind CSS 4 y SCSS para los design tokens.
+- Chart.js para gráficos.
+- Lucide para iconos.
+- `read-excel-file` y `write-excel-file` para Excel.
+- Vitest para pruebas unitarias y Playwright para el flujo de acceso.
+- Región: Ecuador, USD, zona `America/Guayaquil`, fechas `DD/MM/YYYY`.
 
-```bash
-ng serve
-```
+## Requisitos
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+- Node.js compatible con Angular 22.
+- npm 11.
 
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## Ejecución
 
 ```bash
-ng generate --help
+npm install
+npm start
 ```
 
-## Building
+La aplicación queda en `http://localhost:4200/`.
 
-To build the project run:
+## Arquitectura
+
+```text
+src/app/
+  core/        modelos, reglas de negocio, guards, repositorio y servicios
+  layouts/     shell de administrador y vendedor
+  shared/      iconos, gráficos, modales, tablas y utilidades visuales
+  features/    login y los ocho módulos, más el perfil
+  data/mocks/  semilla coherente de demostración
+```
+
+Los componentes hablan con `PosRepository`. Las reglas viven en funciones puras dentro de `core/domain`. El estado se guarda en `localStorage` y se comparte entre pestañas del mismo navegador. Esa sincronización no es tiempo real entre dispositivos.
+
+## Módulos
+
+1. Dashboard
+2. Productos
+3. Inventario
+4. Ventas
+5. Caja
+6. Gastos
+7. Resultados del negocio
+8. Usuarios
+
+El perfil está en el menú de usuario y no cuenta como noveno módulo.
+
+## Roles
+
+El administrador ve los ocho módulos. El vendedor solo registra ventas, consulta las suyas y su perfil. La interfaz del vendedor no muestra costos, ganancias, gastos, caja ni resultados. Estas restricciones son de demostración: un usuario que inspeccione el navegador puede ver el estado local. En Supabase deberán aplicarse políticas RLS.
+
+## Cuentas de demostración
+
+Estas claves no son credenciales reales y no deben usarse en producción.
+
+| Persona | Correo | Contraseña | Rol |
+| --- | --- | --- | --- |
+| Andrés Hendrix | `admin@hendrix.demo` | `AdminDemo123!` | Administrador |
+| María Hendrix | `maria@hendrix.demo` | `MariaDemo123!` | Administrador |
+| Carlos Mendoza | `vendedor@hendrix.demo` | `VendedorDemo123!` | Vendedor |
+| Ana Salazar | `ana@hendrix.demo` | `AnaDemo123!` | Vendedor |
+
+Para volver al conjunto inicial, el administrador usa **Restablecer demostración** en el menú de usuario o en el perfil. La acción pide confirmación y solo afecta este navegador.
+
+## Pruebas
 
 ```bash
-ng build
+npm run test:ci
+npm run e2e
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+`e2e` instala el servidor en `http://localhost:4300` y necesita Chromium de Playwright (`npx playwright install chromium` la primera vez).
 
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## Compilación
 
 ```bash
-ng test
+npm run build
 ```
 
-## Running end-to-end tests
+La salida de publicación es `dist/hendrix-pos/browser`. La compilación de producción mantiene `demoMode: true`.
 
-For end-to-end (e2e) testing, run:
+## Netlify
 
-```bash
-ng e2e
-```
+`netlify.toml` publica `dist/hendrix-pos/browser` y redirige las rutas de la SPA a `index.html`. No se ha desplegado.
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+## Supabase
 
-## Additional Resources
+Los contratos y el repositorio están preparados para sustituir la implementación local. `environment.ts` reserva `supabaseUrl` y `supabaseAnonKey`, ambos vacíos. No hay clave `service_role` en el repositorio.
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+La documentación de modelos, fórmulas y la estrategia de integración está en `docs/TECNICA.md`. El seguimiento de esta fase está en `IMPLEMENTATION_STATUS.md`.
+
+## Limitaciones del modo demostración
+
+- La autenticación, los permisos y la persistencia no son seguridad real.
+- No hay facturación electrónica, tickets, clientes, proveedores ni contabilidad formal.
+- Los resultados son estimados.
+- No hay sincronización entre dispositivos ni respaldos reales.
+- El monitor de almacenamiento compara el JSON local con una capacidad de referencia de 500 MB.

@@ -1,0 +1,77 @@
+<div class="toolbar">
+  <div>
+    <p class="muted">{{ scope() === 'mine' ? 'Solo ves tus ventas. Los costos y la ganancia no se muestran.' : 'Historial general del negocio.' }}</p>
+  </div>
+  @if (isAdmin()) { <a class="btn btn-primary" routerLink="/app/ventas/nueva">Nueva venta</a> }
+</div>
+<app-period-select [(preset)]="preset" [(start)]="start" [(end)]="end" />
+<div class="filters" style="margin:0.8rem 0 1rem">
+  @if (scope() === 'all') {
+    <label class="field"><span class="field-label">Vendedor</span>
+      <select [value]="seller()" (change)="seller.set(valueOf($event)); page.set(1)">
+        <option value="all">Todos</option>
+        @for (user of sellers(); track user.id) { <option [value]="user.id">{{ user.firstName }} {{ user.lastName }}</option> }
+      </select>
+    </label>
+  }
+  <label class="field"><span class="field-label">Producto</span>
+    <select [value]="product()" (change)="product.set(valueOf($event)); page.set(1)">
+      <option value="all">Todos</option>
+      @for (item of products(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+    </select>
+  </label>
+  <label class="field"><span class="field-label">Pago</span>
+    <select [value]="payment()" (change)="payment.set(valueOf($event)); page.set(1)">
+      <option value="all">Todos</option>
+      <option value="cash">Efectivo</option>
+      <option value="transfer">Transferencia bancaria</option>
+    </select>
+  </label>
+  <label class="field"><span class="field-label">Estado</span>
+    <select [value]="status()" (change)="status.set(valueOf($event)); page.set(1)">
+      <option value="all">Todos</option>
+      <option value="valid">Válida</option>
+      <option value="voided">Anulada</option>
+    </select>
+  </label>
+</div>
+@if (rows().length === 0) {
+  <app-empty title="No hay ventas" message="No encontramos ventas con los filtros seleccionados." />
+} @else {
+  <div class="wide-only panel table-scroll">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Número</th><th>Fecha</th><th>Hora</th>
+          @if (scope() === 'all') { <th>Vendedor</th> }
+          <th>Productos</th><th>Pago</th><th>Total</th><th>Estado</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (sale of visible(); track sale.id) {
+          <tr>
+            <td>{{ sale.number }}</td>
+            <td>{{ sale.occurredAt | ecDate:'date' }}</td>
+            <td>{{ sale.occurredAt | ecDate:'time' }}</td>
+            @if (scope() === 'all') { <td>{{ sellerName(sale.sellerId) }}</td> }
+            <td>{{ units(sale.id) }}</td>
+            <td>{{ pay(sale.paymentMethod) }}</td>
+            <td>{{ sale.totalCents | money }}</td>
+            <td><span class="badge" [class.badge-ok]="sale.status === 'valid'" [class.badge-danger]="sale.status === 'voided'">{{ sale.status === 'valid' ? 'Válida' : 'Anulada' }}</span></td>
+            <td><a [routerLink]="[detailBase(), sale.id]">Ver</a></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="phone-only cards">
+    @for (sale of visible(); track sale.id) {
+      <a class="record card" [routerLink]="[detailBase(), sale.id]">
+        <header><strong>{{ sale.number }}</strong><span>{{ sale.totalCents | money }}</span></header>
+        <p>{{ sale.occurredAt | ecDate }}</p>
+        <p class="muted">{{ pay(sale.paymentMethod) }} · {{ sale.status === 'valid' ? 'Válida' : 'Anulada' }}</p>
+      </a>
+    }
+  </div>
+  <app-pagination [page]="page()" (pageChange)="setPage($event)" [total]="rows().length" />
+}

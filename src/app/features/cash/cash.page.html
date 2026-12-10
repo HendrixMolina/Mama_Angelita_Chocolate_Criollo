@@ -1,0 +1,115 @@
+<div class="toolbar">
+  <div class="actions">
+    <button type="button" class="btn" [class.btn-primary]="tab() === 'current'" [class.btn-secondary]="tab() !== 'current'" (click)="tab.set('current')">Caja actual</button>
+    <button type="button" class="btn" [class.btn-primary]="tab() === 'history'" [class.btn-secondary]="tab() !== 'history'" (click)="tab.set('history')">Historial</button>
+  </div>
+  @if (tab() === 'history') { <button type="button" class="btn btn-secondary" (click)="exportHistory()">Exportar</button> }
+</div>
+@if (tab() === 'current') {
+  @if (!session()) {
+    <form class="panel form-grid" [formGroup]="openForm" (ngSubmit)="openRegister()" style="max-width:520px">
+      <h2>Abrir caja</h2>
+      <p class="help">Solo puede haber una caja general abierta. La fecha y hora se registran al confirmar.</p>
+      <label class="field"><span class="field-label">Saldo inicial en efectivo</span><input formControlName="amount" inputmode="decimal" /></label>
+      <label class="field"><span class="field-label">Observación</span><textarea formControlName="notes"></textarea></label>
+      <button class="btn btn-primary" type="submit">Abrir caja</button>
+    </form>
+  } @else {
+    <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <article class="kpi"><span>Estado</span><strong class="tone-ok">Abierta</strong><em>{{ session()!.openedAt | ecDate }}</em></article>
+      <article class="kpi"><span>Saldo inicial</span><strong>{{ figures()!.openingCents | money }}</strong></article>
+      <article class="kpi"><span>Ventas en efectivo</span><strong>{{ figures()!.cashSalesCents | money }}</strong></article>
+      <article class="kpi"><span>Gastos desde caja</span><strong>{{ figures()!.drawerExpensesCents | money }}</strong></article>
+      <article class="kpi"><span>Ajustes autorizados</span><strong>{{ figures()!.runningAdjustmentsCents | money }}</strong></article>
+      <article class="kpi"><span>Efectivo esperado</span><strong>{{ figures()!.expectedCents | money }}</strong></article>
+      <article class="kpi"><span>Transferencias</span><strong>{{ figures()!.transferSalesCents | money }}</strong><em>No suman al efectivo</em></article>
+      <article class="kpi"><span>Ventas registradas</span><strong>{{ figures()!.totalSalesCents | money }}</strong><em>{{ figures()!.validSales }} válidas</em></article>
+    </section>
+    <div class="grid gap-4 lg:grid-cols-[1.3fr_0.7fr]" style="margin-top:1rem">
+      <article class="panel">
+        <h2>Movimientos</h2>
+        <div class="table-scroll">
+          <table class="data">
+            <thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Ingreso</th><th>Egreso</th><th>Responsable</th><th>Referencia</th></tr></thead>
+            <tbody>
+              @for (row of ledger(); track row.id) {
+                <tr>
+                  <td>{{ row.occurredAt | ecDate }}</td><td>{{ row.typeLabel }}</td><td>{{ row.concept }}</td>
+                  <td>{{ row.inflowCents ? (row.inflowCents | money) : '—' }}</td>
+                  <td>{{ row.outflowCents ? (row.outflowCents | money) : '—' }}</td>
+                  <td>{{ name(row.userId) }}</td><td>{{ row.reference }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </article>
+      <div class="grid gap-4">
+        <form class="panel form-grid" [formGroup]="closeForm" (ngSubmit)="closeRegister()">
+          <h2>Cerrar caja</h2>
+          <label class="field"><span class="field-label">Efectivo contado</span><input formControlName="amount" inputmode="decimal" /></label>
+          <label class="field"><span class="field-label">Observaciones</span><textarea formControlName="notes"></textarea></label>
+          <p class="help">Diferencia = efectivo contado − efectivo esperado.</p>
+          @if (closePreview(); as preview) {
+            <p [class]="preview.status === 'balanced' ? 'badge badge-ok' : preview.status === 'shortage' ? 'badge badge-danger' : 'badge badge-warning'">
+              {{ labels[preview.status] }}: {{ preview.difference | money }}
+            </p>
+          }
+          <button class="btn btn-primary" type="submit">Confirmar cierre</button>
+        </form>
+        <form class="panel form-grid" [formGroup]="adjustForm" (ngSubmit)="adjust()">
+          <h2>Ajuste de efectivo</h2>
+          <label class="field"><span class="field-label">Valor (usa menos para salida)</span><input formControlName="amount" inputmode="decimal" /></label>
+          <label class="field"><span class="field-label">Motivo</span><textarea formControlName="reason"></textarea></label>
+          <button class="btn btn-secondary" type="submit">Autorizar ajuste</button>
+        </form>
+      </div>
+    </div>
+  }
+} @else {
+  <label class="field" style="max-width:240px"><span class="field-label">Estado</span>
+    <select [value]="statusFilter()" (change)="statusFilter.set(read($event))">
+      <option value="all">Todos</option><option value="open">Abierta</option><option value="balanced">Cuadrada</option><option value="shortage">Faltante</option><option value="surplus">Sobrante</option>
+    </select>
+  </label>
+  @if (history().length === 0) { <app-empty title="Sin cajas" message="Todavía no hay cierres con ese estado." /> }
+  @else {
+    <div class="panel table-scroll" style="margin-top:0.8rem">
+      <table class="data">
+        <thead><tr><th>Fecha</th><th>Apertura</th><th>Cierre</th><th>Inicial</th><th>Esperado</th><th>Contado</th><th>Diferencia</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+          @for (item of history(); track item.id) {
+            <tr>
+              <td>{{ item.openedAt | ecDate:'date' }}</td>
+              <td>{{ item.openedAt | ecDate:'time' }}</td>
+              <td>{{ item.closedAt | ecDate:'time' }}</td>
+              <td>{{ item.openingBalanceCents | money }}</td>
+              <td>{{ item.originalExpectedCents === null ? '—' : (item.originalExpectedCents | money) }}</td>
+              <td>{{ item.countedCashCents === null ? '—' : (item.countedCashCents | money) }}</td>
+              <td>{{ item.originalDifferenceCents === null ? '—' : (item.originalDifferenceCents | money) }}</td>
+              <td>{{ item.status === 'open' ? 'Abierta' : (item.differenceStatus ? labels[item.differenceStatus] : '—') }}</td>
+              <td><button type="button" class="btn btn-ghost btn-sm" (click)="selected.set(item.id)">Detalle</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  @if (detail(); as box) {
+    <article class="panel" style="margin-top:1rem">
+      <header class="split"><h2>Detalle de caja</h2><button type="button" class="btn btn-ghost btn-sm" (click)="selected.set(null)">Cerrar</button></header>
+      <p>Responsable de apertura: {{ name(box.openedBy) }}. @if (box.closedBy) { Cierre: {{ name(box.closedBy) }}. }</p>
+      <p>Esperado original: {{ box.originalExpectedCents === null ? (expected(box.id) | money) : (box.originalExpectedCents | money) }}. Esperado ajustado: {{ adjusted(box.id) | money }}.</p>
+      @if (box.originalDifferenceCents && !box.differenceReviewed) {
+        <button type="button" class="btn btn-secondary" (click)="review(box.id)">Marcar diferencia como revisada</button>
+      }
+      <h3 style="margin-top:1rem">Ajustes históricos</h3>
+      @if (detailAdjustments().length === 0) { <p class="muted">No hay ajustes posteriores al cierre.</p> }
+      @for (item of detailAdjustments(); track item.id) {
+        <p class="split"><span>{{ item.reason }}</span><strong>{{ item.amountCents | money }}</strong>
+          @if (!item.reviewed) { <button type="button" class="btn btn-ghost btn-sm" (click)="reviewAdjustment(item.id)">Revisar</button> }
+        </p>
+      }
+    </article>
+  }
+}

@@ -1,0 +1,29 @@
+@if (user(); as account) {
+  <section class="grid gap-4 lg:grid-cols-[0.8fr_1.2fr]">
+    <article class="panel">
+      <h2>{{ name() }}</h2>
+      <p>{{ account.email }}</p>
+      <p><span class="badge badge-info">{{ roles[account.role] }}</span></p>
+      <p class="muted">Cuenta creada el {{ account.createdAt | ecDate:'date' }}</p>
+      <p class="muted">Último acceso simulado: {{ account.lastAccessAt | ecDate }}</p>
+      <p class="help">Esta sesión es de demostración y no protege datos reales.</p>
+      <div class="actions" style="margin-top:1rem">
+        <button type="button" class="btn btn-secondary" (click)="logout()">Cerrar sesión</button>
+        @if (account.role === 'admin') { <button type="button" class="btn btn-ghost" (click)="resetDemo()">Restablecer demostración</button> }
+      </div>
+    </article>
+    <div class="grid gap-4">
+      <form class="panel form-grid" [formGroup]="form" (ngSubmit)="savePassword()">
+        <h2>Cambiar contraseña de demostración</h2>
+        <label class="field"><span class="field-label">Contraseña actual</span><input type="password" formControlName="currentPassword" autocomplete="current-password" /></label>
+        <label class="field"><span class="field-label">Nueva contraseña</span><input type="password" formControlName="nextPassword" autocomplete="new-password" /></label>
+        <p class="help">Mínimo 8 caracteres, con una letra y un número. Solo cambia la clave local de demostración.</p>
+        <button class="btn btn-primary" type="submit" [disabled]="saving()">Guardar contraseña</button>
+      </form>
+      <article class="panel">
+        <h2>Preferencias</h2>
+        <label class="split"><span>Mostrar avisos de stock</span><input type="checkbox" [checked]="account.preferences.showStockAlerts" (change)="onAlerts($event)" /></label>
+      </article>
+    </div>
+  </section>
+}

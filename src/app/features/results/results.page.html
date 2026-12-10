@@ -1,0 +1,50 @@
+<div class="toolbar">
+  <div>
+    <p class="muted">Resultados estimados del {{ report().range.start }} al {{ report().range.end }}. No sustituyen una contabilidad formal. El saldo inicial de caja no es un ingreso y las reposiciones no son gastos.</p>
+  </div>
+  <button type="button" class="btn btn-secondary" (click)="exportFile()">Exportar período</button>
+</div>
+<app-period-select [(preset)]="preset" [(start)]="start" [(end)]="end" [includeYear]="true" />
+<section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" style="margin-top:1rem">
+  <article class="kpi"><span>Ingresos por ventas</span><strong>{{ report().current.revenueCents | money }}</strong></article>
+  <article class="kpi"><span>Costo de lo vendido</span><strong>{{ report().current.cogsCents | money }}</strong></article>
+  <article class="kpi"><span>Ganancia bruta</span><strong>{{ report().current.grossProfitCents | money }}</strong><em>Margen {{ report().current.grossMarginPct | percent }}</em></article>
+  <article class="kpi"><span>Gastos operativos</span><strong>{{ report().current.expensesCents | money }}</strong></article>
+  <article class="kpi"><span>Ganancia neta estimada</span><strong>{{ report().current.netProfitCents | money }}</strong><em>Margen {{ report().current.netMarginPct | percent }}</em></article>
+  <article class="kpi"><span>Chocolates vendidos</span><strong>{{ report().current.unitsSold }}</strong></article>
+  <article class="kpi"><span>Número de ventas</span><strong>{{ report().current.salesCount }}</strong></article>
+  <article class="kpi"><span>Ticket promedio</span><strong>{{ report().current.averageTicketCents === null ? '—' : (report().current.averageTicketCents | money) }}</strong></article>
+  <article class="kpi"><span>Ingresos del período anterior</span><strong>{{ report().previous.revenueCents | money }}</strong></article>
+  <article class="kpi"><span>Ganancia neta anterior</span><strong>{{ report().previous.netProfitCents | money }}</strong></article>
+</section>
+<section class="grid gap-4 lg:grid-cols-2" style="margin-top:1rem">
+  <article class="panel"><h2>Evolución de ingresos</h2><app-chart-panel [spec]="revenue()" title="Ingresos" /></article>
+  <article class="panel"><h2>Evolución de la ganancia</h2><app-chart-panel [spec]="profit()" title="Ganancia" /></article>
+  <article class="panel"><h2>Comparación con el período anterior</h2><app-chart-panel [spec]="compare()" title="Comparación" /></article>
+  <article class="panel"><h2>Gastos por categoría</h2><app-chart-panel [spec]="expenseChart()" title="Gastos" /></article>
+  <article class="panel"><h2>Ventas por método de pago</h2><app-chart-panel [spec]="paymentChart()" title="Métodos de pago" /></article>
+</section>
+<section class="grid gap-4 lg:grid-cols-2" style="margin-top:1rem">
+  <article class="panel table-scroll">
+    <h2>Productos más vendidos</h2>
+    <table class="data">
+      <thead><tr><th>Producto</th><th>Unidades</th><th>Ingresos</th><th>Costo</th><th>Ganancia</th><th>Margen</th></tr></thead>
+      <tbody>
+        @for (item of report().products; track item.productId) {
+          <tr><td>{{ item.name }}</td><td>{{ item.units }}</td><td>{{ item.revenueCents | money }}</td><td>{{ item.cogsCents | money }}</td><td>{{ item.grossProfitCents | money }}</td><td>{{ item.grossMarginPct | percent }}</td></tr>
+        } @empty { <tr><td colspan="6">Sin ventas en el período.</td></tr> }
+      </tbody>
+    </table>
+  </article>
+  <article class="panel table-scroll">
+    <h2>Rendimiento por vendedor</h2>
+    <table class="data">
+      <thead><tr><th>Vendedor</th><th>Ventas</th><th>Unidades</th><th>Ingresos</th><th>Ticket</th></tr></thead>
+      <tbody>
+        @for (item of report().sellers; track item.sellerId) {
+          <tr><td>{{ item.name }}</td><td>{{ item.salesCount }}</td><td>{{ item.units }}</td><td>{{ item.revenueCents | money }}</td><td>{{ item.averageTicketCents === null ? '—' : (item.averageTicketCents | money) }}</td></tr>
+        } @empty { <tr><td colspan="5">Sin ventas en el período.</td></tr> }
+      </tbody>
+    </table>
+  </article>
+</section>

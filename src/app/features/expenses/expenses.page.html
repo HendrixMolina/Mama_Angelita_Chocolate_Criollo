@@ -1,0 +1,80 @@
+<section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+  <article class="kpi"><span>Gastos de hoy</span><strong>{{ kpis().today | money }}</strong></article>
+  <article class="kpi"><span>Gastos de este mes</span><strong>{{ kpis().month | money }}</strong></article>
+  <article class="kpi"><span>Gastos registrados</span><strong>{{ kpis().count }}</strong></article>
+  <article class="kpi"><span>Mayor categoría del mes</span><strong style="font-size:1.2rem">{{ kpis().top }}</strong></article>
+</section>
+<div class="toolbar" style="margin-top:1rem">
+  <app-search (query)="search.set($event); page.set(1)" placeholder="Buscar descripción" />
+  <div class="actions">
+    <button type="button" class="btn btn-secondary" (click)="categoriesOpen.set(true)">Categorías</button>
+    <button type="button" class="btn btn-secondary" (click)="exportFile()">Exportar</button>
+    <button type="button" class="btn btn-primary" (click)="openCreate()">Registrar gasto</button>
+  </div>
+</div>
+<app-period-select [(preset)]="preset" [(start)]="start" [(end)]="end" />
+<div class="filters" style="margin-top:0.8rem">
+  <label class="field"><span class="field-label">Categoría</span>
+    <select [value]="category()" (change)="category.set(read($event)); page.set(1)"><option value="all">Todas</option>@for (item of categories(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select>
+  </label>
+  <label class="field"><span class="field-label">Origen del dinero</span>
+    <select [value]="origin()" (change)="origin.set(read($event)); page.set(1)">
+      <option value="all">Todos</option><option value="cash_register">Caja del negocio</option><option value="business_bank">Cuenta bancaria</option><option value="owner_personal">Dinero personal</option>
+    </select>
+  </label>
+</div>
+@if (rows().length === 0) { <app-empty title="Sin gastos" message="No hay gastos con esos filtros." /> }
+@else {
+  <div class="wide-only panel table-scroll" style="margin-top:1rem">
+    <table class="data">
+      <thead><tr><th>Fecha del gasto</th><th>Registro</th><th>Categoría</th><th>Descripción</th><th>Valor</th><th>Pago</th><th>Origen</th><th>Responsable</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+        @for (row of visible(); track row.id) {
+          <tr>
+            <td>{{ row.expenseDate | ecDate:'date' }}</td><td>{{ row.recordedAt | ecDate }}</td><td>{{ categoryNameOf(row.categoryId) }}</td><td>{{ row.description }}</td>
+            <td>{{ row.amountCents | money }}</td><td>{{ pay(row.paymentMethod) }}</td><td>{{ origins[row.moneyOrigin] }}</td><td>{{ userName(row.userId) }}</td>
+            <td><span class="badge" [class.badge-ok]="row.status === 'valid'" [class.badge-danger]="row.status === 'voided'">{{ row.status === 'valid' ? 'Válido' : 'Anulado' }}</span></td>
+            <td class="actions">@if (row.status === 'valid') { <button type="button" class="btn btn-ghost btn-sm" (click)="openEdit(row)">Editar</button><button type="button" class="btn btn-ghost btn-sm" (click)="voidExpense(row)">Anular</button> }</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="phone-only cards" style="margin-top:1rem">
+    @for (row of visible(); track row.id) {
+      <article class="record card">
+        <header><strong>{{ row.description }}</strong><span>{{ row.amountCents | money }}</span></header>
+        <p class="muted">{{ categoryNameOf(row.categoryId) }} · {{ row.expenseDate | ecDate:'date' }} · {{ origins[row.moneyOrigin] }}</p>
+        @if (row.status === 'valid') { <div class="actions"><button type="button" class="btn btn-secondary btn-sm" (click)="openEdit(row)">Editar</button><button type="button" class="btn btn-ghost btn-sm" (click)="voidExpense(row)">Anular</button></div> }
+      </article>
+    }
+  </div>
+  <app-pagination [page]="page()" (pageChange)="page.set($event)" [total]="rows().length" />
+}
+
+<app-modal [(open)]="formOpen" [title]="editing() ? 'Editar gasto' : 'Registrar gasto'">
+  <form class="form-grid two" [formGroup]="form">
+    <label class="field"><span class="field-label">Fecha real del gasto</span><input type="date" formControlName="expenseDate" /></label>
+    <label class="field"><span class="field-label">Categoría</span><select formControlName="categoryId">@for (item of categories(); track item.id) { @if (item.active || item.id === form.controls.categoryId.value) { <option [value]="item.id">{{ item.name }}</option> } }</select></label>
+    <label class="field" style="grid-column:1 / -1"><span class="field-label">Descripción</span><input formControlName="description" /></label>
+    <label class="field"><span class="field-label">Valor</span><input formControlName="amount" inputmode="decimal" /></label>
+    <label class="field"><span class="field-label">Método de pago</span><select formControlName="paymentMethod"><option value="cash">Efectivo</option><option value="transfer">Transferencia bancaria</option></select></label>
+    <label class="field" style="grid-column:1 / -1"><span class="field-label">Origen del dinero</span>
+      <select formControlName="moneyOrigin"><option value="cash_register">Caja del negocio</option><option value="business_bank">Cuenta bancaria del negocio</option><option value="owner_personal">Dinero personal del propietario</option></select>
+    </label>
+    <label class="field" style="grid-column:1 / -1"><span class="field-label">Observación</span><textarea formControlName="notes"></textarea></label>
+    <p class="help" style="grid-column:1 / -1">El efectivo de caja solo se descuenta si el origen es la caja. Una transferencia no puede salir de la caja física.</p>
+  </form>
+  <div modalFooter><button type="button" class="btn btn-secondary" (click)="formOpen.set(false)">Cancelar</button><button type="button" class="btn btn-primary" (click)="save()">Guardar</button></div>
+</app-modal>
+
+<app-modal [(open)]="categoriesOpen" title="Categorías de gasto">
+  <label class="field"><span class="field-label">Nueva categoría</span><input [value]="categoryName()" (input)="categoryName.set(read($event))" /></label>
+  <button type="button" class="btn btn-primary" (click)="saveCategory(null)">Agregar</button>
+  <div class="cards" style="margin-top:1rem">
+    @for (item of categories(); track item.id) {
+      <div class="split"><span>{{ item.name }}</span><button type="button" class="btn btn-ghost btn-sm" (click)="rename(item.id, item.name, item.active)">{{ item.active ? 'Desactivar' : 'Activar' }}</button></div>
+    }
+  </div>
+  <div modalFooter><button type="button" class="btn btn-secondary" (click)="categoriesOpen.set(false)">Cerrar</button></div>
+</app-modal>

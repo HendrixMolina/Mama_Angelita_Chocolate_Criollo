@@ -1,0 +1,53 @@
+<div class="toolbar">
+  <app-search (query)="search.set($event)" placeholder="Buscar usuario" />
+  <button type="button" class="btn btn-primary" (click)="openCreate()">Nuevo usuario</button>
+</div>
+<div class="filters">
+  <label class="field"><span class="field-label">Rol</span><select [value]="role()" (change)="role.set(read($event))"><option value="all">Todos</option><option value="admin">Administrador</option><option value="seller">Vendedor</option></select></label>
+  <label class="field"><span class="field-label">Estado</span><select [value]="status()" (change)="status.set(read($event))"><option value="all">Todos</option><option value="active">Activo</option><option value="inactive">Inactivo</option></select></label>
+</div>
+@if (temporary()) {
+  <div class="alert alert-warning" role="status">Contraseña temporal de demostración: <strong>{{ temporary() }}</strong>. No se volverá a mostrar.</div>
+}
+@if (rows().length === 0) { <app-empty title="Sin usuarios" message="No hay cuentas con esos filtros." /> }
+@else {
+  <div class="wide-only panel table-scroll" style="margin-top:1rem">
+    <table class="data">
+      <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Creación</th><th>Último acceso</th><th></th></tr></thead>
+      <tbody>
+        @for (user of rows(); track user.id) {
+          <tr>
+            <td>{{ name(user) }}</td><td>{{ user.email }}</td><td>{{ roles[user.role] }}</td>
+            <td><span class="badge" [class.badge-ok]="user.status === 'active'" [class.badge-neutral]="user.status !== 'active'">{{ user.status === 'active' ? 'Activo' : 'Inactivo' }}</span></td>
+            <td>{{ user.createdAt | ecDate:'date' }}</td><td>{{ user.lastAccessAt | ecDate }}</td>
+            <td class="actions">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="openEdit(user)">Editar</button>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="toggle(user)">{{ user.status === 'active' ? 'Desactivar' : 'Activar' }}</button>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="reset(user)">Restablecer</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="phone-only cards" style="margin-top:1rem">
+    @for (user of rows(); track user.id) {
+      <article class="record card">
+        <header><strong>{{ name(user) }}</strong><span>{{ roles[user.role] }}</span></header>
+        <p class="muted">{{ user.email }}</p>
+        <div class="actions"><button type="button" class="btn btn-secondary btn-sm" (click)="openEdit(user)">Editar</button><button type="button" class="btn btn-ghost btn-sm" (click)="reset(user)">Restablecer</button></div>
+      </article>
+    }
+  </div>
+}
+<app-modal [(open)]="formOpen" [title]="editing() ? 'Editar usuario' : 'Nuevo usuario'">
+  <form class="form-grid two" [formGroup]="form">
+    <label class="field"><span class="field-label">Nombres</span><input formControlName="firstName" /></label>
+    <label class="field"><span class="field-label">Apellidos</span><input formControlName="lastName" /></label>
+    <label class="field" style="grid-column:1 / -1"><span class="field-label">Correo electrónico</span><input type="email" formControlName="email" /></label>
+    <label class="field"><span class="field-label">Rol</span><select formControlName="role"><option value="admin">Administrador</option><option value="seller">Vendedor</option></select></label>
+    <label class="field"><span class="field-label">Estado</span><select formControlName="status"><option value="active">Activo</option><option value="inactive">Inactivo</option></select></label>
+    <p class="help" style="grid-column:1 / -1">No se muestran contraseñas. La creación real de cuentas se hará después con Supabase. No se elimina un usuario con historial: solo se desactiva.</p>
+  </form>
+  <div modalFooter><button type="button" class="btn btn-secondary" (click)="formOpen.set(false)">Cancelar</button><button type="button" class="btn btn-primary" (click)="save()">Guardar</button></div>
+</app-modal>

@@ -1,0 +1,56 @@
+@if (!sale() || !allowed()) {
+  <div class="panel error-state">
+    <h2>Venta no disponible</h2>
+    <p>No encontramos esta venta o no pertenece a tu usuario.</p>
+    <a routerLink="/">Volver</a>
+  </div>
+} @else {
+  <div class="toolbar">
+    <div>
+      <p class="muted">{{ sale()!.occurredAt | ecDate }} · {{ seller() }}</p>
+      <p>
+        <span class="badge" [class.badge-ok]="sale()!.status === 'valid'" [class.badge-danger]="sale()!.status === 'voided'">{{ sale()!.status === 'valid' ? 'Válida' : 'Anulada' }}</span>
+        <span class="badge badge-neutral">{{ pay(sale()!.paymentMethod) }}</span>
+      </p>
+    </div>
+    @if (isAdmin() && sale()!.status === 'valid') {
+      <button type="button" class="btn btn-danger" (click)="voidSale()" [disabled]="busy()">Anular venta</button>
+    }
+  </div>
+  @if (sale()!.status === 'voided') {
+    <div class="alert alert-danger" role="status">Anulada el {{ sale()!.voidedAt | ecDate }}. Motivo: {{ sale()!.voidReason }}</div>
+  }
+  <div class="panel table-scroll" style="margin-top:1rem">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Producto</th><th>Cantidad</th><th>Precio</th>
+          @if (isAdmin()) { <th>Costo histórico</th><th>Ganancia</th> }
+          <th>Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (line of sale()!.lines; track line.productId) {
+          <tr>
+            <td>{{ line.name }}<br /><span class="muted">{{ line.sku }}</span></td>
+            <td>{{ line.quantity }}</td>
+            <td>{{ line.unitPriceCents | money }}</td>
+            @if (isAdmin()) {
+              <td>{{ line.unitCostCents | money }}</td>
+              <td>{{ (line.quantity * (line.unitPriceCents - line.unitCostCents)) | money }}</td>
+            }
+            <td>{{ (line.quantity * line.unitPriceCents) | money }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <section class="grid gap-3 sm:grid-cols-3" style="margin-top:1rem">
+    <article class="kpi"><span>Unidades</span><strong>{{ units() }}</strong></article>
+    <article class="kpi"><span>Total</span><strong>{{ sale()!.totalCents | money }}</strong></article>
+    @if (isAdmin()) {
+      <article class="kpi"><span>Costo histórico</span><strong>{{ cogs() | money }}</strong><em>Ganancia bruta {{ profit() | money }}</em></article>
+    }
+  </section>
+  <p style="margin-top:1rem"><a [routerLink]="back()">Volver al listado</a></p>
+}

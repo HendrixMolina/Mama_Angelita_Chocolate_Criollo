@@ -1,0 +1,103 @@
+<section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+  <article class="kpi"><span>Unidades disponibles</span><strong>{{ totals().units }}</strong></article>
+  <article class="kpi"><span>Productos activos</span><strong>{{ totals().active }}</strong></article>
+  <article class="kpi"><span>Stock bajo</span><strong>{{ totals().low }}</strong></article>
+  <article class="kpi"><span>Agotados</span><strong>{{ totals().out }}</strong></article>
+  <article class="kpi"><span>Valor al costo</span><strong>{{ totals().value | money }}</strong></article>
+</section>
+<div class="toolbar" style="margin-top:1rem">
+  <div class="actions">
+    <button type="button" class="btn" [class.btn-primary]="tab() === 'stock'" [class.btn-secondary]="tab() !== 'stock'" (click)="tab.set('stock')">Existencias</button>
+    <button type="button" class="btn" [class.btn-primary]="tab() === 'moves'" [class.btn-secondary]="tab() !== 'moves'" (click)="tab.set('moves')">Movimientos</button>
+  </div>
+  @if (tab() === 'stock') {
+    <div class="actions">
+      <button type="button" class="btn btn-secondary" (click)="openAdjust()">Ajuste</button>
+      <button type="button" class="btn btn-primary" (click)="openRestock()">Reponer</button>
+    </div>
+  }
+</div>
+@if (tab() === 'stock') {
+  <app-search (query)="search.set($event); page.set(1)" placeholder="Buscar producto" />
+  @if (rows().length === 0) { <app-empty title="Sin existencias" message="No hay productos con ese criterio." /> }
+  @else {
+    <div class="wide-only panel table-scroll" style="margin-top:0.8rem">
+      <table class="data">
+        <thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Disponible</th><th>Mínimo</th><th>Estado</th><th>Último movimiento</th><th></th></tr></thead>
+        <tbody>
+          @for (row of visible(); track row.id) {
+            <tr>
+              <td>{{ row.sku }}</td><td>{{ row.name }}</td><td>{{ row.categoryName }}</td><td>{{ row.quantity }}</td><td>{{ row.minStock }}</td>
+              <td><span class="badge" [class.badge-danger]="stockTone(row.quantity, row.minStock) === 'out'" [class.badge-warning]="stockTone(row.quantity, row.minStock) === 'low'" [class.badge-ok]="stockTone(row.quantity, row.minStock) === 'ok'">{{ stockLabel(row.quantity, row.minStock) }}</span></td>
+              <td>{{ row.last ? (row.last.occurredAt | ecDate) : '—' }}</td>
+              <td class="actions"><button type="button" class="btn btn-ghost btn-sm" (click)="openRestock(row.id)">Reponer</button><button type="button" class="btn btn-ghost btn-sm" (click)="openAdjust(row.id)">Ajustar</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="phone-only cards" style="margin-top:0.8rem">
+      @for (row of visible(); track row.id) {
+        <article class="record card">
+          <header><strong>{{ row.name }}</strong><span>{{ stockLabel(row.quantity, row.minStock) }}</span></header>
+          <p>{{ row.quantity }} disponibles · mínimo {{ row.minStock }}</p>
+          <div class="actions"><button type="button" class="btn btn-secondary btn-sm" (click)="openRestock(row.id)">Reponer</button><button type="button" class="btn btn-ghost btn-sm" (click)="openAdjust(row.id)">Ajustar</button></div>
+        </article>
+      }
+    </div>
+    <app-pagination [page]="page()" (pageChange)="page.set($event)" [total]="rows().length" />
+  }
+} @else {
+  @if (pos.state().movements.length === 0) { <app-empty title="Sin movimientos" message="Las ventas, reposiciones y ajustes aparecerán aquí." /> }
+  @else {
+    <div class="panel table-scroll" style="margin-top:0.8rem">
+      <table class="data">
+        <thead><tr><th>Fecha</th><th>Producto</th><th>Tipo</th><th>Cantidad</th><th>Anterior</th><th>Posterior</th><th>Responsable</th><th>Referencia</th><th>Observación</th></tr></thead>
+        <tbody>
+          @for (move of moves(); track move.id) {
+            <tr>
+              <td>{{ move.occurredAt | ecDate }}</td>
+              <td>{{ productName(move.productId) }}</td>
+              <td>{{ labels[move.type] }}</td>
+              <td>{{ move.quantity }}</td>
+              <td>{{ move.previousStock }}</td>
+              <td>{{ move.nextStock }}</td>
+              <td>{{ userName(move.userId) }}</td>
+              <td>{{ move.saleId ? 'Venta' : '—' }}</td>
+              <td>{{ move.notes || move.reason }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [page]="movePage()" (pageChange)="movePage.set($event)" [total]="pos.state().movements.length" />
+  }
+}
+
+<app-modal [(open)]="restockOpen" title="Reponer inventario">
+  <form class="form-grid" [formGroup]="restockForm">
+    <label class="field"><span class="field-label">Producto</span>
+      <select formControlName="productId"><option value="">Selecciona</option>@for (row of rows(); track row.id) { <option [value]="row.id">{{ row.name }}</option> }</select>
+      @if (error('productId', 'restock'); as message) { <span class="field-error">{{ message }}</span> }
+    </label>
+    <label class="field"><span class="field-label">Cantidad</span><input type="number" min="1" formControlName="quantity" /></label>
+    <label class="field"><span class="field-label">Fecha</span><input type="date" formControlName="date" /></label>
+    <label class="field"><span class="field-label">Motivo</span><input formControlName="reason" /></label>
+    <label class="field"><span class="field-label">Observación</span><textarea formControlName="notes"></textarea></label>
+    <p class="help">Responsable: {{ userName(auth.user()?.id || '') }}. La reposición no se registra como gasto.</p>
+  </form>
+  <div modalFooter><button type="button" class="btn btn-secondary" (click)="restockOpen.set(false)">Cancelar</button><button type="button" class="btn btn-primary" (click)="saveRestock()">Registrar entrada</button></div>
+</app-modal>
+
+<app-modal [(open)]="adjustOpen" title="Ajuste de inventario">
+  <form class="form-grid" [formGroup]="adjustForm">
+    <label class="field"><span class="field-label">Producto</span><select formControlName="productId"><option value="">Selecciona</option>@for (row of rows(); track row.id) { <option [value]="row.id">{{ row.name }} ({{ row.quantity }})</option> }</select></label>
+    <label class="field"><span class="field-label">Tipo</span>
+      <select formControlName="kind"><option value="correction">Corrección de inventario</option><option value="damaged">Productos dañados</option><option value="loss">Pérdidas</option><option value="other">Otras novedades</option></select>
+    </label>
+    <label class="field"><span class="field-label">Dirección</span><select formControlName="direction"><option value="out">Disminuir</option><option value="in">Aumentar</option></select></label>
+    <label class="field"><span class="field-label">Cantidad</span><input type="number" min="1" formControlName="quantity" /></label>
+    <label class="field"><span class="field-label">Justificación</span><textarea formControlName="justification"></textarea>@if (error('justification', 'adjust'); as message) { <span class="field-error">{{ message }}</span> }</label>
+  </form>
+  <div modalFooter><button type="button" class="btn btn-secondary" (click)="adjustOpen.set(false)">Cancelar</button><button type="button" class="btn btn-primary" (click)="saveAdjust()">Registrar ajuste</button></div>
+</app-modal>

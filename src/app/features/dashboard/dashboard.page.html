@@ -1,0 +1,87 @@
+<p class="muted page-intro">Situación de hoy. Las cifras estimadas salen de las ventas, gastos y la caja de esta demostración.</p>
+<section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores del día">
+  <article class="kpi"><span>Ingresos por ventas</span><strong>{{ data().revenueCents | money }}</strong></article>
+  <article class="kpi"><span>Ganancia neta estimada</span><strong [class.tone-danger]="data().netProfitCents < 0">{{ data().netProfitCents | money }}</strong></article>
+  <article class="kpi"><span>Chocolates vendidos</span><strong>{{ data().units }}</strong></article>
+  <article class="kpi"><span>Transacciones</span><strong>{{ data().transactions }}</strong></article>
+  <article class="kpi"><span>Gastos del día</span><strong>{{ data().expensesCents | money }}</strong></article>
+  <article class="kpi"><span>Stock bajo</span><strong>{{ data().lowStock }}</strong><em>{{ data().outOfStock }} agotados</em></article>
+  <article class="kpi"><span>Efectivo esperado</span><strong>{{ data().expectedCashCents === null ? '—' : (data().expectedCashCents | money) }}</strong></article>
+  <article class="kpi"><span>Estado de la caja</span><strong class="tone-{{ data().cashTone }}">{{ data().cashLabel }}</strong></article>
+</section>
+
+<section class="grid gap-4 lg:grid-cols-[1.4fr_0.8fr]" style="margin-top:1rem">
+  <article class="panel">
+    <header class="split"><h2>Últimas ventas</h2><a routerLink="/app/ventas">Ver historial</a></header>
+    @if (data().recentSales.length === 0) {
+      <p class="muted">Todavía no hay ventas en la demostración.</p>
+    } @else {
+      <div class="wide-only table-scroll">
+        <table class="data">
+          <thead><tr><th>Venta</th><th>Vendedor</th><th>Fecha</th><th>Productos</th><th>Cant.</th><th>Pago</th><th>Total</th></tr></thead>
+          <tbody>
+            @for (sale of data().recentSales; track sale.id) {
+              <tr>
+                <td><a [routerLink]="['/app/ventas', sale.id]">{{ sale.number }}</a> @if (sale.status === 'voided') { <span class="badge badge-danger">Anulada</span> }</td>
+                <td>{{ sale.seller }}</td>
+                <td>{{ sale.occurredAt | ecDate }}</td>
+                <td>{{ sale.products }}</td>
+                <td>{{ sale.units }}</td>
+                <td>{{ sale.payment }}</td>
+                <td>{{ sale.totalCents | money }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="phone-only cards">
+        @for (sale of data().recentSales; track sale.id) {
+          <a class="record card" [routerLink]="['/app/ventas', sale.id]">
+            <header><strong>{{ sale.number }}</strong><span>{{ sale.totalCents | money }}</span></header>
+            <p>{{ sale.seller }} · {{ sale.occurredAt | ecDate:'time' }}</p>
+            <p class="muted">{{ sale.products }}</p>
+          </a>
+        }
+      </div>
+    }
+  </article>
+  <article class="panel">
+    <h2>Alertas</h2>
+    <div class="cards" style="margin-top:0.8rem">
+      @for (alert of data().alerts.slice(0, 6); track alert.id) {
+        <a class="alert" [class.alert-danger]="alert.tone === 'danger'" [class.alert-warning]="alert.tone === 'warning'" [routerLink]="alert.route || '/app/dashboard'">
+          <app-icon name="alert" />
+          <span><strong>{{ alert.title }}</strong><br />{{ alert.message }}</span>
+        </a>
+      } @empty {
+        <p class="muted">No hay alertas operativas en este momento.</p>
+      }
+    </div>
+  </article>
+</section>
+
+<section class="grid gap-4 lg:grid-cols-2" style="margin-top:1rem" aria-label="Gráficos">
+  <article class="panel"><h2>Ventas de los últimos siete días</h2><app-chart-panel [spec]="trend()" title="Evolución de ventas" /></article>
+  <article class="panel"><h2>Ventas de hoy por método de pago</h2><app-chart-panel [spec]="payments()" title="Métodos de pago" /></article>
+  <article class="panel"><h2>Productos más vendidos</h2><app-chart-panel [spec]="products()" title="Productos más vendidos" /></article>
+  <article class="panel"><h2>Rendimiento de vendedores</h2><app-chart-panel [spec]="sellers()" title="Rendimiento de vendedores" /></article>
+</section>
+
+<section class="panel" style="margin-top:1rem" aria-label="Monitor de almacenamiento simulado">
+  <header class="split">
+    <h2>Almacenamiento de referencia</h2>
+    <span class="badge badge-info">Simulado</span>
+  </header>
+  <p class="help">Capacidad de referencia: 500 MB. El valor usado es el tamaño de los datos de demostración en este navegador, no un servidor.</p>
+  <div class="progress" [class.warn]="data().storage.level === 'preventive' || data().storage.level === 'important'" [class.bad]="data().storage.level === 'urgent'" style="margin:0.8rem 0">
+    <span [style.width.%]="storagePercent()"></span>
+  </div>
+  <div class="grid gap-3 sm:grid-cols-4">
+    <p><span class="muted">Usado</span><br /><strong>{{ storageText() }}</strong></p>
+    <p><span class="muted">Disponible</span><br /><strong>{{ availableText() }}</strong></p>
+    <p><span class="muted">Capacidad</span><br /><strong>{{ capacityText() }}</strong></p>
+    <p><span class="muted">Utilización</span><br /><strong>{{ storagePercent().toFixed(2) }}%</strong></p>
+  </div>
+  <p><strong>Último respaldo:</strong> {{ data().storage.backupStatus }}. {{ data().storage.backupDetail }}</p>
+  <p class="muted">{{ data().storage.infrastructure }} Umbrales previstos: 70% aviso preventivo, 80% importante y 90% urgente.</p>
+</section>

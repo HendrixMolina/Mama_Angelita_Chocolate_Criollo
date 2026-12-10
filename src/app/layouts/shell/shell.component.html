@@ -1,0 +1,94 @@
+<div class="shell" [class.collapsed]="collapsed()">
+  @if (mobileOpen()) {
+    <button type="button" class="backdrop" aria-label="Cerrar menú" (click)="mobileOpen.set(false)"></button>
+  }
+  <aside class="sidebar" [class.open]="mobileOpen()" [attr.inert]="compact() && !mobileOpen() ? '' : null" aria-label="Navegación principal">
+    <a [routerLink]="area() === 'admin' ? '/app/dashboard' : '/vender/nueva'" (click)="mobileOpen.set(false)">
+      <app-brand [showName]="!collapsed()" />
+    </a>
+    <nav class="side-nav">
+      @for (item of nav(); track item.path) {
+        <a [routerLink]="item.path" routerLinkActive="active" (click)="mobileOpen.set(false)" [attr.aria-label]="item.label">
+          <app-icon [name]="item.icon" />
+          <span class="side-label">{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+    <div class="side-user">
+      <p><strong>{{ name() }}</strong><br />{{ roleLabel() }}</p>
+      <button type="button" (click)="logout()">
+        <app-icon name="logout" />
+        <span class="side-label">Cerrar sesión</span>
+      </button>
+    </div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="top-title">
+        <button type="button" class="btn btn-ghost btn-sm mobile-only" (click)="mobileOpen.set(true)" aria-label="Abrir menú">
+          <app-icon name="menu" />
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm desktop-only" (click)="toggleSidebar()" [attr.aria-pressed]="collapsed()" aria-label="Colapsar menú">
+          <app-icon name="panel" />
+        </button>
+        <div>
+          <p class="crumbs">Hendrix POS</p>
+          <h1>{{ title() }}</h1>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="pill" role="status" title="No hay conexión con Supabase. Los datos viven en este navegador." aria-label="Demostración local. Sin conexión a un servidor.">
+          <app-icon name="database" />
+          <span class="pill-text">Demostración local</span>
+        </span>
+        <span class="muted desktop-only">{{ today() }}</span>
+        <div class="menu">
+          <button type="button" class="btn btn-ghost btn-sm" (click)="noticesOpen.set(!noticesOpen())" [attr.aria-expanded]="noticesOpen()" aria-label="Avisos">
+            <app-icon name="bell" />
+            @if (alerts().length) { <span class="badge badge-warning">{{ alerts().length }}</span> }
+          </button>
+          @if (noticesOpen()) {
+            <div class="menu-panel" style="width:min(360px, 86vw)">
+              @for (alert of alerts().slice(0, 8); track alert.id) {
+                <a [routerLink]="alert.route || profileLink()" (click)="noticesOpen.set(false)">
+                  <app-icon name="alert" />
+                  <span><strong>{{ alert.title }}</strong><br /><span class="muted">{{ alert.message }}</span></span>
+                </a>
+              } @empty {
+                <p class="muted" style="padding:0.7rem">No hay avisos pendientes.</p>
+              }
+            </div>
+          }
+        </div>
+        <div class="menu">
+          <button type="button" class="btn btn-secondary btn-sm" (click)="userOpen.set(!userOpen())" [attr.aria-expanded]="userOpen()">
+            <app-icon name="user" />
+            <span class="desktop-only">{{ name() }}</span>
+          </button>
+          @if (userOpen()) {
+            <div class="menu-panel">
+              <a [routerLink]="profileLink()" (click)="userOpen.set(false)"><app-icon name="user" /> Mi perfil</a>
+              @if (auth.isAdmin()) {
+                <button type="button" (click)="resetDemo()"><app-icon name="reset" /> Restablecer demostración</button>
+              }
+              <button type="button" (click)="logout()"><app-icon name="logout" /> Cerrar sesión</button>
+            </div>
+          }
+        </div>
+      </div>
+    </header>
+    <main id="contenido" class="page">
+      <router-outlet />
+    </main>
+    @if (area() === 'seller' && !onPos()) {
+      <nav class="seller-dock" aria-label="Accesos rápidos">
+        @for (item of nav(); track item.path) {
+          <a [routerLink]="item.path" routerLinkActive="active">
+            <app-icon [name]="item.icon" />
+            {{ item.label }}
+          </a>
+        }
+      </nav>
+    }
+  </div>
+</div>
